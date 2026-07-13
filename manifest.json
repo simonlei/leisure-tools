@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "二维码识别器",
-  "version": "1.0.0",
-  "description": "右键点击图片即可识别二维码，如果是URL则自动跳转",
+  "name": "闲趣工具集",
+  "version": "1.1.0",
+  "description": "右键识别二维码；选中文字右键解码暗号（支持百家姓）",
   "permissions": ["contextMenus"],
   "host_permissions": ["<all_urls>"],
   "background": {

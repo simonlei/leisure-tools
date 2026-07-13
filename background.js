@@ -1,4 +1,4 @@
-importScripts("jsQR.js");
+importScripts("jsQR.js", "decoders.js");
 
 // 安装时创建右键菜单
 chrome.runtime.onInstalled.addListener(() => {
@@ -7,44 +7,79 @@ chrome.runtime.onInstalled.addListener(() => {
     title: "识别二维码",
     contexts: ["image"],
   });
+  chrome.contextMenus.create({
+    id: "decodeText",
+    title: "解码",
+    contexts: ["selection"],
+  });
 });
 
 // 右键菜单点击事件
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId !== "decodeQR") return;
+  if (info.menuItemId === "decodeQR") {
+    await handleDecodeQR(info, tab);
+  } else if (info.menuItemId === "decodeText") {
+    handleDecodeText(info, tab);
+  }
+});
 
+async function handleDecodeQR(info, tab) {
   const imageUrl = info.srcUrl;
   if (!imageUrl) return;
 
   try {
     const result = await decodeQRFromUrl(imageUrl);
     if (result) {
-      // 判断是否为 URL
       if (isUrl(result)) {
         chrome.tabs.create({ url: result });
       } else {
-        // 非URL结果，发送到页面显示
         chrome.tabs.sendMessage(tab.id, {
-          action: "showQRResult",
+          action: "showResult",
+          title: "二维码识别结果",
           text: result,
           type: "text",
         });
       }
     } else {
       chrome.tabs.sendMessage(tab.id, {
-        action: "showQRResult",
+        action: "showResult",
+        title: "识别提示",
         text: "未识别到二维码",
         type: "error",
       });
     }
   } catch (e) {
     chrome.tabs.sendMessage(tab.id, {
-      action: "showQRResult",
+      action: "showResult",
+      title: "识别提示",
       text: "识别失败: " + e.message,
       type: "error",
     });
   }
-});
+}
+
+function handleDecodeText(info, tab) {
+  const text = (info.selectionText || "").trim();
+  if (!text) return;
+
+  const result = autoDecode(text);
+  if (result) {
+    chrome.tabs.sendMessage(tab.id, {
+      action: "showResult",
+      title: "解码结果 (" + result.name + ")",
+      text: result.text,
+      type: "text",
+      autoCopy: true,
+    });
+  } else {
+    chrome.tabs.sendMessage(tab.id, {
+      action: "showResult",
+      title: "解码提示",
+      text: "未识别到已支持的暗号编码",
+      type: "error",
+    });
+  }
+}
 
 /**
  * 从图片URL解码二维码
