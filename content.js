@@ -48,7 +48,8 @@ function showToast(text, type, title, autoCopy) {
 
   const content = document.createElement("div");
   content.textContent = text;
-  content.style.cssText = "line-height: 1.5; user-select: text;";
+  content.style.cssText =
+    "line-height: 1.5; user-select: text; white-space: pre-wrap;";
 
   const hint = document.createElement("div");
   hint.style.cssText =

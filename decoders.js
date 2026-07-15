@@ -43,44 +43,63 @@ const MAGNET_PREFIX = "magnet:?xt=urn:btih:";
 const MAGNET_RE = /^magnet:\?xt=urn:btih:[0-9a-fA-F]{40,}/i;
 const ED2K_RE = /^ed2k:\/\/\|file\|.+\|\d+\|[0-9a-fA-F]{32}\|\//i;
 
+function decodeBaijiaxingLine(line) {
+  let out = "";
+  let hanMatched = 0;
+  let hanTotal = 0;
+
+  for (const ch of Array.from(line)) {
+    const isHan = /\p{Script=Han}/u.test(ch);
+    if (isHan) {
+      hanTotal++;
+      const mapped = BAIJIAXING_MAP.get(ch);
+      if (mapped !== undefined) {
+        hanMatched++;
+        out += mapped;
+      } else {
+        out += ch;
+      }
+    } else {
+      // 非汉字（空白/标点/已经是ASCII的部分）原样保留
+      out += ch;
+    }
+  }
+
+  if (hanTotal === 0) return null;
+  const confidence = hanMatched / hanTotal;
+  if (confidence < 0.6) return null;
+
+  // 后处理：若加上磁力前缀能构成合法 magnet，则自动补全
+  const withMagnet = MAGNET_PREFIX + out;
+  if (MAGNET_RE.test(withMagnet)) {
+    return { text: withMagnet, confidence };
+  }
+  return { text: out, confidence };
+}
+
 const baijiaxingDecoder = {
   name: "百家姓",
   tryDecode(text) {
-    // 去掉首尾空白，中间空白按需保留（映射表决定）
-    const trimmed = text.replace(/^\s+/, "").replace(/\s+$/, "");
-    if (!trimmed) return null;
+    // 按行拆分，跳过空行（包括只有空白的行）
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^\s+|\s+$/g, ""))
+      .filter((l) => l.length > 0);
+    if (lines.length === 0) return null;
 
-    let out = "";
-    let hanMatched = 0;
-    let hanTotal = 0;
+    const decoded = [];
+    let confSum = 0;
 
-    for (const ch of Array.from(trimmed)) {
-      const isHan = /\p{Script=Han}/u.test(ch);
-      if (isHan) {
-        hanTotal++;
-        const mapped = BAIJIAXING_MAP.get(ch);
-        if (mapped !== undefined) {
-          hanMatched++;
-          out += mapped;
-        } else {
-          out += ch;
-        }
-      } else {
-        // 非汉字（空白/标点/已经是ASCII的部分）原样保留
-        out += ch;
+    for (const line of lines) {
+      const r = decodeBaijiaxingLine(line);
+      if (r) {
+        decoded.push(r.text);
+        confSum += r.confidence;
       }
     }
 
-    if (hanTotal === 0) return null;
-    const confidence = hanMatched / hanTotal;
-    if (confidence < 0.6) return null;
-
-    // 后处理：若加上磁力前缀能构成合法 magnet，则自动补全
-    const withMagnet = MAGNET_PREFIX + out;
-    if (MAGNET_RE.test(withMagnet)) {
-      return { text: withMagnet, confidence };
-    }
-    return { text: out, confidence };
+    if (decoded.length === 0) return null;
+    return { text: decoded.join("\n"), confidence: confSum / decoded.length };
   },
 };
 
