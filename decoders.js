@@ -80,18 +80,16 @@ function decodeBaijiaxingLine(line) {
 const baijiaxingDecoder = {
   name: "百家姓",
   tryDecode(text) {
-    // 按行拆分，跳过空行（包括只有空白的行）
-    const lines = text
-      .split(/\r?\n/)
-      .map((l) => l.replace(/^\s+|\s+$/g, ""))
-      .filter((l) => l.length > 0);
-    if (lines.length === 0) return null;
+    // 按任意空白拆分（\n / \r / 空格 / tab / NBSP / U+2028 等），
+    // 这样即使浏览器 selectionText 用非标准分隔符也能把多个暗号拆开独立解码
+    const tokens = text.split(/\s+/).filter((t) => t.length > 0);
+    if (tokens.length === 0) return null;
 
     const decoded = [];
     let confSum = 0;
 
-    for (const line of lines) {
-      const r = decodeBaijiaxingLine(line);
+    for (const token of tokens) {
+      const r = decodeBaijiaxingLine(token);
       if (r) {
         decoded.push(r.text);
         confSum += r.confidence;
